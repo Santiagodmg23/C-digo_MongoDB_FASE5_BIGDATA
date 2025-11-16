@@ -1,0 +1,296 @@
+// ========================================================
+//  Consultas básicas
+// ========================================================
+
+// --------------------------------------------------------
+// 1. INSERCIONES
+// --------------------------------------------------------
+
+// Insertar un nuevo usuario en la colección "Usuarios"
+db.Usuarios.insertOne({
+  _id: 21,
+  name: "Andrea López",
+  email: "andrea@example.com",
+  passwordHash: "hashMB1",
+  phone: "3001234568",
+  addresses: [
+    {
+      alias: "Casa",
+      street: "Calle 45 # 12-34",
+      city: "Bogotá",
+      state: "Cundinamarca",
+      country: "Colombia",
+      zipCode: "110111",
+    },
+  ],
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
+
+// Insertar múltiples productos en la colección "Productos"
+db.Productos.insertMany([
+  {
+    _id: 41,
+    name: "Camiseta DryFit Azul",
+    description: "Camiseta deportiva transpirable",
+    price: 59900,
+    categoryId: ObjectId("675000000000000000000025"),
+    brandId: ObjectId("675000000000000000000010"),
+    stock: 120,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    _id: 42,
+    name: "Pantalón Running Pro",
+    description: "Pantalón liviano para correr",
+    price: 89900,
+    categoryId: ObjectId("675000000000000000000026"),
+    brandId: ObjectId("675000000000000000000013"),
+    stock: 80,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+]);
+
+// --------------------------------------------------------
+// 2. SELECCIÓN (LECTURAS BÁSICAS)
+// --------------------------------------------------------
+
+// Obtener todos los usuarios
+db.Usuarios.find();
+
+// Obtener un usuario por su _id
+db.Usuarios.findOne({ _id: 9 });
+
+// Obtener productos con precio mayor a 100.000
+db.Productos.find({
+  price: { $gt: 100000 },
+});
+
+// --------------------------------------------------------
+// 3. ACTUALIZACIÓN
+// --------------------------------------------------------
+
+// Actualizar el teléfono de un usuario y la fecha de actualización
+db.Usuarios.updateOne(
+  { _id: 14 },
+  {
+    $set: {
+      phone: "3114555678",
+      updatedAt: new Date(),
+    },
+  }
+);
+
+// Incrementar en 10 unidades el stock de un producto
+db.Productos.updateOne(
+  { _id: 4 },
+  {
+    $inc: { stock: 10 },
+  }
+);
+
+// --------------------------------------------------------
+// 4. ELIMINACIÓN
+// --------------------------------------------------------
+
+// Eliminar un usuario por _id
+db.Usuarios.deleteOne({ _id: 21 });
+
+// Eliminar todos los productos cuyo stock sea 0
+db.Productos.deleteMany({ stock: 0 });
+
+
+// ========================================================
+//  Consultas con filtros y operadores
+// ========================================================
+
+// Productos con precio entre 130.000 y 150.000
+db.Productos.find({
+  price: { $gte: 130000, $lte: 150000 },
+});
+
+// Usuarios cuyo correo termine en @gmail.com (búsqueda con regex)
+db.Usuarios.find({
+  email: { $regex: "@gmail\\.com$", $options: "i" },
+});
+
+// Productos cuyo nombre contenga la palabra "tenis" (sin importar mayúsculas/minúsculas)
+db.Productos.find({
+  name: { $regex: "tenis", $options: "i" },
+});
+
+// Reseñas con calificación mayor a 4
+db.Reseñas.find({
+  rating: { $gt: 4 },
+});
+
+
+// ========================================================
+//  Consultas de agregación para calcular estadísticas
+// ========================================================
+
+// --------------------------------------------------------
+// Conteo total de productos
+// --------------------------------------------------------
+db.Productos.aggregate([
+  {
+    $count: "totalProductos",
+  },
+]);
+
+// --------------------------------------------------------
+// Ingresos totales (incluye pedidos cancelados)
+// --------------------------------------------------------
+db.Pedidos.aggregate([
+  {
+    $group: {
+      _id: null,
+      ingresosTotales: { $sum: "$totalAmount" },
+    },
+  },
+]);
+
+// --------------------------------------------------------
+// Ingresos válidos (excluyendo pedidos con estado "cancelled")
+// --------------------------------------------------------
+db.Pedidos.aggregate([
+  {
+    $match: {
+      status: { $ne: "cancelled" },
+    },
+  },
+  {
+    $group: {
+      _id: null,
+      ingresosValidos: { $sum: "$totalAmount" },
+    },
+  },
+]);
+
+// --------------------------------------------------------
+// Precio promedio de los productos
+// --------------------------------------------------------
+db.Productos.aggregate([
+  {
+    $group: {
+      _id: null,
+      precioPromedio: { $avg: "$price" },
+    },
+  },
+]);
+
+// --------------------------------------------------------
+// Estadísticas de inventario:
+//  - valorTotalInventario: precio * stock de cada producto
+//  - totalUnidades: suma de todos los stocks
+//  - totalProductos: número de productos distintos
+// --------------------------------------------------------
+db.Productos.aggregate([
+  {
+    $group: {
+      _id: null,
+      valorTotalInventario: {
+        $sum: { $multiply: ["$price", "$stock"] },
+      },
+      totalUnidades: { $sum: "$stock" },
+      totalProductos: { $sum: 1 },
+    },
+  },
+]);
+
+// --------------------------------------------------------
+// Stock total por categoría, junto con el nombre de la categoría
+// --------------------------------------------------------
+db.Productos.aggregate([
+  {
+    $group: {
+      _id: "$categoryId",
+      stockTotal: { $sum: "$stock" },
+    },
+  },
+  {
+    $lookup: {
+      from: "Categorias",
+      localField: "_id",
+      foreignField: "_id",
+      as: "categoria",
+    },
+  },
+  { $unwind: "$categoria" },
+  {
+    $project: {
+      _id: 0,
+      categoria: "$categoria.name",
+      stockTotal: 1,
+    },
+  },
+  {
+    $sort: { stockTotal: -1 },
+  },
+]);
+
+// --------------------------------------------------------
+// Rating global y total de reseñas
+// --------------------------------------------------------
+db.Reseñas.aggregate([
+  {
+    $group: {
+      _id: null,
+      ratingGlobal: { $avg: "$rating" },
+      totalReviews: { $sum: 1 },
+    },
+  },
+]);
+
+// --------------------------------------------------------
+// Top 5 usuarios que más han gastado:
+//  - totalGastado: suma de totalAmount
+//  - numeroOrdenes: número de pedidos
+//  - incluye nombre del usuario (join con colección Usuarios)
+// --------------------------------------------------------
+db.Pedidos.aggregate([
+  {
+    $group: {
+      _id: "$userId",
+      totalGastado: { $sum: "$totalAmount" },
+      numeroOrdenes: { $sum: 1 },
+    },
+  },
+  {
+    $lookup: {
+      from: "Usuarios",
+      localField: "_id",
+      foreignField: "_id",
+      as: "usuario",
+    },
+  },
+  { $unwind: "$usuario" },
+  {
+    $project: {
+      _id: 0,
+      userId: "$usuario._id",
+      nombre: "$usuario.name",
+      totalGastado: 1,
+      numeroOrdenes: 1,
+    },
+  },
+  { $sort: { totalGastado: -1 } },
+  { $limit: 5 },
+]);
+
+// --------------------------------------------------------
+// Cantidad de pedidos por estado (paid, shipped, delivered, etc.)
+// --------------------------------------------------------
+db.Pedidos.aggregate([
+  {
+    $group: {
+      _id: "$status",
+      total: { $sum: 1 },
+    },
+  },
+  {
+    $sort: { total: -1 },
+  },
+]);
