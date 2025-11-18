@@ -58,7 +58,7 @@ db.Productos.insertMany([
 // --------------------------------------------------------
 
 // Obtener todos los usuarios
-db.Usuarios.find();
+db.Usuarios.find().toArray();
 
 // Obtener un usuario por su _id
 db.Usuarios.findOne({ _id: 9 });
@@ -77,7 +77,7 @@ db.Usuarios.updateOne(
   { _id: 14 },
   {
     $set: {
-      phone: "3114555678",
+      phone: "3114346567",
       updatedAt: new Date(),
     },
   }
@@ -98,8 +98,8 @@ db.Productos.updateOne(
 // Eliminar un usuario por _id
 db.Usuarios.deleteOne({ _id: 21 });
 
-// Eliminar todos los productos cuyo stock sea 0
-db.Productos.deleteMany({ stock: 0 });
+// Eliminar todos los productos cuyo stock sea 8
+db.Productos.deleteMany({ stock: 8 });
 
 
 // ========================================================
